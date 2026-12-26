@@ -326,15 +326,19 @@
     badge.textContent = "متصل بالسحابة (مزامنة فورية بين القادة)";
     badge.classList.add("online");
 
-    let cachedPeople = [];
+    let cachedPeople = JSON.parse(localStorage.getItem("battalion_qr_db") || "[]");
     let currentPerson = null;
     let html5QrCode = null;
 
     async function loadAllPeople() {
+      renderList();
       try {
         const snap = await getDocs(collection(db, "personnel_qr"));
         cachedPeople = snap.docs.map(d => d.data());
+        localStorage.setItem("battalion_qr_db", JSON.stringify(cachedPeople));
         renderList();
+        badge.textContent = "متصل بالسحابة (مزامنة فورية بين القادة)";
+        badge.classList.add("online");
       } catch (err) {
         console.error(err);
         badge.textContent = "تأكد من تفعيل Firestore Database (وضع الاختبار)";
@@ -348,8 +352,14 @@
     }
 
     async function findPersonById(id) {
-      const snap = await getDoc(doc(db, "personnel_qr", id));
-      return snap.exists() ? snap.data() : null;
+      const localFound = cachedPeople.find(p => p.id === id);
+      try {
+        const snap = await getDoc(doc(db, "personnel_qr", id));
+        if (snap.exists()) return snap.data();
+      } catch (err) {
+        console.error(err);
+      }
+      return localFound || null;
     }
 
     window.exportToExcel = function() {
@@ -466,19 +476,31 @@
         return;
       }
 
+      const person = { id, name, rank, unit, phone, lastSeen: "تم التسجيل الآن" };
+
+      // إظهار البطاقة وتوليد QR فوراً دون انتظار السحابة
+      showProfile(person);
+
+      // حفظ نسخة احتياطية محلية فوراً
+      const idx = cachedPeople.findIndex(p => p.id === person.id);
+      if (idx >= 0) cachedPeople[idx] = person;
+      else cachedPeople.push(person);
+      localStorage.setItem("battalion_qr_db", JSON.stringify(cachedPeople));
+      renderList();
+
+      document.getElementById("newName").value = "";
+      document.getElementById("newId").value = "";
+      document.getElementById("newRank").value = "";
+      document.getElementById("newUnit").value = "";
+      document.getElementById("newPhone").value = "";
+
+      // الرفع إلى السحابة في الخلفية
       try {
-        const person = { id, name, rank, unit, phone, lastSeen: "تم التسجيل الآن" };
         await savePersonToStore(person);
-        status.textContent = "تم حفظ الفرد في السحابة وتوليد رمز QR بنجاح!";
+        status.textContent = "تم الحفظ في السحابة وتوليد البطاقة بنجاح!";
         status.className = "status ok";
-        document.getElementById("newName").value = "";
-        document.getElementById("newId").value = "";
-        document.getElementById("newRank").value = "";
-        document.getElementById("newUnit").value = "";
-        document.getElementById("newPhone").value = "";
-        showProfile(person);
       } catch (err) {
-        status.textContent = "تعذر الحفظ — تأكد من إنشاء Firestore Database في وضع الاختبار.";
+        status.textContent = "تم توليد البطاقة وحفظها محلياً (تأكد من تفعيل Firestore Database للسحابة).";
         status.className = "status err";
       }
     };
@@ -506,9 +528,20 @@
       if (!currentPerson) return;
       const now = new Date().toLocaleString("ar-YE");
       currentPerson.lastSeen = now;
-      await savePersonToStore(currentPerson);
       document.getElementById("pLastSeen").textContent = now;
-      document.getElementById("pStatusLabel").textContent = "تم تسجيل الحضور في السحابة";
+      document.getElementById("pStatusLabel").textContent = "تم تسجيل الحضور";
+
+      const idx = cachedPeople.findIndex(p => p.id === currentPerson.id);
+      if (idx >= 0) cachedPeople[idx] = currentPerson;
+      localStorage.setItem("battalion_qr_db", JSON.stringify(cachedPeople));
+      renderList();
+
+      try {
+        await savePersonToStore(currentPerson);
+        document.getElementById("pStatusLabel").textContent = "تم تسجيل الحضور في السحابة";
+      } catch (err) {
+        console.error(err);
+      }
     };
 
     window.hideProfile = function() {
