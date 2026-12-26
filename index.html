@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>نظام بيانات الأفراد بالبصمة</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --accent: #00d084;
+      --accent-glow: rgba(0, 208, 132, 0.35);
+      --danger: #ff4d4f;
+      --text: #f0f4f8;
+      --muted: #8b9bb4;
+      --border: #1e293b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 440px;
+    }
+
+    header {
+      text-align: center;
+      padding: 16px 0 20px;
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    header p {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    /* منطقة البصمة */
+    .scanner-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .finger-btn {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      background: radial-gradient(circle, rgba(0,208,132,0.12) 0%, rgba(19,26,38,1) 70%);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+      box-shadow: 0 0 20px var(--accent-glow);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .finger-btn:active {
+      transform: scale(0.94);
+    }
+
+    .finger-btn svg {
+      width: 56px;
+      height: 56px;
+      fill: currentColor;
+    }
+
+    .finger-btn.scanning {
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(0, 208, 132, 0.6); }
+      70% { box-shadow: 0 0 0 20px rgba(0, 208, 132, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 208, 132, 0); }
+    }
+
+    .status-text {
+      font-size: 0.92rem;
+      color: var(--muted);
+      text-align: center;
+      min-height: 22px;
+    }
+
+    .status-text.ok { color: var(--accent); font-weight: 600; }
+    .status-text.err { color: var(--danger); font-weight: 600; }
+
+    /* اختيار الفرد قبل البصمة (لربط بصمة الجوال بالحساب) */
+    .select-group {
+      width: 100%;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    select, input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #0d131d;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    select:focus, input:focus {
+      border-color: var(--accent);
+    }
+
+    /* بطاقة عرض البيانات */
+    .profile-card {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .profile-card.show {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .profile-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+    }
+
+    .avatar {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: rgba(0, 208, 132, 0.15);
+      border: 2px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: var(--accent);
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px dashed #1f2937;
+      font-size: 0.92rem;
+    }
+
+    .info-row:last-child {
+      border-bottom: none;
+    }
+
+    .info-label { color: var(--muted); }
+    .info-value { font-weight: 600; color: var(--text); }
+
+    .badge {
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      background: rgba(0, 208, 132, 0.15);
+      color: var(--accent);
+    }
+
+    /* أزرار */
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      margin-top: 10px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #06281c;
+    }
+
+    .btn-secondary {
+      background: #1e293b;
+      color: var(--text);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: rgba(0, 208, 132, 0.15);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <header>
+      <h1>نظام التحقق بالبصمة</h1>
+      <p>اضغط على زر البصمة لعرض بيانات الفرد فوراً</p>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('scanTab', this)">مسح البصمة</button>
+      <button class="tab-btn" onclick="switchTab('addTab', this)">إضافة فرد جديد</button>
+    </div>
+
+    <!-- قسم مسح البصمة -->
+    <div id="scanTab" class="section active">
+      <div class="card scanner-section">
+        <div class="select-group">
+          <label for="personSelect">اختر الفرد المربوط ببصمة هذا الجهاز:</label>
+          <select id="personSelect"></select>
+        </div>
+
+        <button class="finger-btn" id="scanBtn" onclick="authenticateFingerprint()" title="اضغط للبصمة">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2C7.03 2 3 6.03 3 11v2h2v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h2v-2c0-4.97-4.03-9-9-9zm0 4c-2.76 0-5 2.24-5 5v6c0 .55.45 1 1 1s1-.45 1-1v-6c0-1.66 1.34-3 3-3s3 1.34 3 3v3c0 2.21-1.79 4-4 4-.55 0-1 .45-1 1s.45 1 1 1c3.31 0 6-2.69 6-6v-3c0-2.76-2.24-5-5-5zm0 4c-.55 0-1 .45-1 1v3c0 .55.45 1 1 1s1-.45 1-1v-3c0-.55-.45-1-1-1zm-4.5 9.5c-.28 0-.55-.11-.75-.31-.39-.39-.39-1.02 0-1.41.39-.39 1.02-.39 1.41 0 .2.2.31.47.31.75 0 .55-.45.97-.97.97zm9 0c-.55 0-1-.45-1-1 0-.28.11-.55.31-.75.39-.39 1.02-.39 1.41 0 .39.39.39 1.02 0 1.41-.2.2-.47.31-.72.34z"/>
+          </svg>
+        </button>
+
+        <div class="status-text" id="statusText">جاهز للمسح — اضغط على أيقونة البصمة</div>
+      </div>
+
+      <!-- بطاقة بيانات الفرد -->
+      <div class="card profile-card" id="profileCard">
+        <div class="profile-header">
+          <div class="avatar" id="pAvatar">ع</div>
+          <div>
+            <h2 id="pName" style="font-size: 1.15rem;">الاسم الكامل</h2>
+            <span class="badge" id="pStatus">على رأس العمل</span>
+          </div>
+        </div>
+        <div class="info-row">
+          <span class="info-label">الرقم الوظيفي / العسكري:</span>
+          <span class="info-value" id="pId">-</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">الرتبة / المسمى:</span>
+          <span class="info-value" id="pRank">-</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">القسم / الوحدة:</span>
+          <span class="info-value" id="pUnit">-</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">رقم الجوال:</span>
+          <span class="info-value" id="pPhone" dir="ltr">-</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">آخر تحقق:</span>
+          <span class="info-value" id="pTime">-</span>
+        </div>
+        <button class="btn btn-secondary" onclick="hideProfile()">إخفاء البيانات</button>
+      </div>
+    </div>
+
+    <!-- قسم إضافة فرد جديد -->
+    <div id="addTab" class="section">
+      <div class="card form-grid">
+        <h3 style="font-size: 1.05rem; margin-bottom: 6px; color: var(--accent);">تسجيل بيانات فرد جديد</h3>
+        <div>
+          <label>الاسم الكامل</label>
+          <input type="text" id="newName" placeholder="مثال: علي سالم السالمي" />
+        </div>
+        <div>
+          <label>الرقم التعريفي / الوظيفي</label>
+          <input type="text" id="newId" placeholder="مثال: 1004" />
+        </div>
+        <div>
+          <label>الرتبة / المسمى</label>
+          <input type="text" id="newRank" placeholder="مثال: رقيب / مشرف" />
+        </div>
+        <div>
+          <label>الوحدة / القسم</label>
+          <input type="text" id="newUnit" placeholder="مثال: الشؤون الإدارية" />
+        </div>
+        <div>
+          <label>رقم الجوال</label>
+          <input type="tel" id="newPhone" placeholder="مثال: 777000000" />
+        </div>
+        <button class="btn btn-primary" onclick="addPerson()">حفظ البيانات</button>
+        <div class="status-text" id="addStatus"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // قاعدة بيانات افتراضية (تُحفظ تلقائياً في ذاكرة الجوال localStorage)
+    const defaultPeople = [
+      { id: "1001", name: "هاني إبراهيم جعره", rank: "مشرف جودة", unit: "الإدارة الرئيسية", phone: "773329391", status: "حاضر" },
+      { id: "1002", name: "عمار محمد", rank: "مدير الجودة", unit: "الرقابة والتفتيش", phone: "771234567", status: "حاضر" },
+      { id: "1003", name: "ضياء أحمد", rank: "كاشير", unit: "المبيعات", phone: "770987654", status: "مناوب" }
+    ];
+
+    function getPeople() {
+      const saved = localStorage.getItem("fingerprint_people_db");
+      return saved ? JSON.parse(saved) : defaultPeople;
+    }
+
+    function savePeople(list) {
+      localStorage.setItem("fingerprint_people_db", JSON.stringify(list));
+    }
+
+    function loadDropdown() {
+      const select = document.getElementById("personSelect");
+      const people = getPeople();
+      select.innerHTML = "";
+      people.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = `${p.name} (${p.id})`;
+        select.appendChild(opt);
+      });
+    }
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(tabId).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    function addPerson() {
+      const name = document.getElementById("newName").value.trim();
+      const id = document.getElementById("newId").value.trim();
+      const rank = document.getElementById("newRank").value.trim();
+      const unit = document.getElementById("newUnit").value.trim();
+      const phone = document.getElementById("newPhone").value.trim();
+      const statusEl = document.getElementById("addStatus");
+
+      if (!name || !id) {
+        statusEl.textContent = "يرجى إدخال الاسم والرقم التعريفي على الأقل.";
+        statusEl.className = "status-text err";
+        return;
+      }
+
+      const people = getPeople();
+      if (people.some(p => p.id === id)) {
+        statusEl.textContent = "هذا الرقم التعريفي مسجل مسبقاً.";
+        statusEl.className = "status-text err";
+        return;
+      }
+
+      people.push({ id, name, rank: rank || "غير محدد", unit: unit || "عام", phone: phone || "-", status: "على رأس العمل" });
+      savePeople(people);
+      loadDropdown();
+
+      document.getElementById("newName").value = "";
+      document.getElementById("newId").value = "";
+      document.getElementById("newRank").value = "";
+      document.getElementById("newUnit").value = "";
+      document.getElementById("newPhone").value = "";
+
+      statusEl.textContent = "تم حفظ الفرد بنجاح!";
+      statusEl.className = "status-text ok";
+    }
+
+    // التحقق بالبصمة الحقيقية عبر WebAuthn (مع بديل تلقائي عند التجربة على جهاز بدون بصمة)
+    async function authenticateFingerprint() {
+      const scanBtn = document.getElementById("scanBtn");
+      const statusText = document.getElementById("statusText");
+      const selectedId = document.getElementById("personSelect").value;
+      const people = getPeople();
+      const person = people.find(p => p.id === selectedId);
+
+      if (!person) return;
+
+      scanBtn.classList.add("scanning");
+      statusText.textContent = "جاري التحقق من البصمة...";
+      statusText.className = "status-text";
+
+      try {
+        // فحص دعم بصمة الجوال عبر المتصفح (يعمل على HTTPS أو localhost)
+        if (window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()) {
+          const challenge = new Uint8Array(32);
+          crypto.getRandomValues(challenge);
+
+          await navigator.credentials.create({
+            publicKey: {
+              challenge: challenge,
+              rp: { name: "نظام بيانات الأفراد" },
+              user: {
+                id: new TextEncoder().encode(person.id),
+                name: person.id,
+                displayName: person.name
+              },
+              pubKeyCredParams: [{ alg: -7, type: "public-key" }],
+              authenticatorSelection: {
+                authenticatorAttachment: "platform",
+                userVerification: "required"
+              },
+              timeout: 60000
+            }
+          });
+          showProfile(person, "تم التحقق ببصمة الجوال بنجاح");
+        } else {
+          // محاكاة سريعة في حال التجربة من لابتوب بدون مستشعر بصمة أو ملف محلي بدون HTTPS
+          setTimeout(() => {
+            showProfile(person, "تم التحقق (وضع التجربة — الجهاز لا يدعم WebAuthn حالياً)");
+          }, 900);
+        }
+      } catch (err) {
+        scanBtn.classList.remove("scanning");
+        statusText.textContent = "تم إلغاء البصمة أو لم يتم التعرف عليها.";
+        statusText.className = "status-text err";
+      }
+    }
+
+    function showProfile(person, message) {
+      document.getElementById("scanBtn").classList.remove("scanning");
+      const statusText = document.getElementById("statusText");
+      statusText.textContent = message;
+      statusText.className = "status-text ok";
+
+      document.getElementById("pAvatar").textContent = person.name.charAt(0);
+      document.getElementById("pName").textContent = person.name;
+      document.getElementById("pStatus").textContent = person.status;
+      document.getElementById("pId").textContent = person.id;
+      document.getElementById("pRank").textContent = person.rank;
+      document.getElementById("pUnit").textContent = person.unit;
+      document.getElementById("pPhone").textContent = person.phone;
+      document.getElementById("pTime").textContent = new Date().toLocaleTimeString("ar-YE");
+
+      document.getElementById("profileCard").classList.add("show");
+    }
+
+    function hideProfile() {
+      document.getElementById("profileCard").classList.remove("show");
+      document.getElementById("statusText").textContent = "جاهز للمسح — اضغط على أيقونة البصمة";
+      document.getElementById("statusText").className = "status-text";
+    }
+
+    loadDropdown();
+  </script>
+</body>
+</html>
